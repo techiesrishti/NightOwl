@@ -1,4 +1,4 @@
-# 🌙 NightOwl — Sleep Debt & Circadian Energy Tracker
+# 🌙 NightOwl - Sleep Debt & Circadian Energy Tracker
 
 NightOwl is a Django 4.2 + Django REST Framework application for tracking nightly sleep, computing cumulative sleep debt, forecasting a 24-hour circadian energy curve using pure-Python math, and scheduling bedtime wind-down email alerts.
 
