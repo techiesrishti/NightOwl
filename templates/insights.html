@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Insights — NightOwl{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-4">Sleep Insights &amp; Mood Correlation</h1>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Weekly Summary (Last 7 Days)</h2>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item bg-transparent text-light d-flex justify-content-between">
+                        <span>Days Logged</span>
+                        <strong>{{ summary.days_logged }}</strong>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light d-flex justify-content-between">
+                        <span>Average Sleep</span>
+                        <strong>{{ summary.avg_sleep_7d }} hrs</strong>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light d-flex justify-content-between">
+                        <span>Average Quality</span>
+                        <strong>{{ summary.avg_quality }}/5</strong>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light d-flex justify-content-between">
+                        <span>Average Mood</span>
+                        <strong>{{ summary.avg_mood }}/5</strong>
+                    </li>
+                    <li class="list-group-item bg-transparent text-light d-flex justify-content-between">
+                        <span>Pearson r (Debt vs Mood)</span>
+                        <strong>{% if summary.correlation is not None %}{{ summary.correlation }}{% else %}N/A{% endif %}</strong>
+                    </li>
+                </ul>
+                <div class="alert alert-info mt-3 mb-0 small">
+                    {{ summary.insight }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Sleep Debt vs. Mood Scatter Plot</h2>
+                <canvas id="moodScatterChart" height="140"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="scatterPointsData" type="application/json">{{ scatter_points_json|safe }}</script>
+<script>
+(function () {
+    const points = JSON.parse(document.getElementById("scatterPointsData").textContent);
+    const ctx = document.getElementById("moodScatterChart").getContext("2d");
+    new Chart(ctx, {
+        type: "scatter",
+        data: {
+            datasets: [{
+                label: "Nightly Mood vs. Cumulative Sleep Debt",
+                data: points,
+                backgroundColor: "#f0883e",
+                pointRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { title: { display: true, text: "Sleep Debt (hours)" }, min: 0 },
+                y: { title: { display: true, text: "Mood (1-5)" }, min: 0.5, max: 5.5 }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.raw.date}: Debt ${ctx.raw.x}h, Mood ${ctx.raw.y}/5`
+                    }
+                }
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

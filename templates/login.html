@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Login — NightOwl{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h4 mb-3">Sign in to NightOwl</h2>
+                {% if error %}
+                    <div class="alert alert-danger">{{ error }}</div>
+                {% endif %}
+                <form id="loginForm" method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="id_username" class="form-label">Username</label>
+                        <input type="text" name="username" id="id_username" class="form-control" required autofocus>
+                    </div>
+                    <div class="mb-3">
+                        <label for="id_password" class="form-label">Password</label>
+                        <input type="password" name="password" id="id_password" class="form-control" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                </form>
+                <p class="mt-3 mb-0 text-center small text-secondary">
+                    New to NightOwl? <a href="{% url 'register' %}">Create an account</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("loginForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    const form = event.target;
+    const username = document.getElementById("id_username").value;
+    const password = document.getElementById("id_password").value;
+
+    try {
+        const response = await fetch("/api/auth/login/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+        });
+        if (response.ok) {
+            const data = await response.json();
+            if (data.token) {
+                localStorage.setItem("nightowl_token", data.token);
+            }
+        }
+    } catch (err) {
+        // Proceed with standard Django form login even if token fetch fails
+    }
+    form.submit();
+});
+</script>
+{% endblock %}

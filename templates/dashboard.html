@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — NightOwl{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Sleep Debt Dashboard</h1>
+        <p class="text-secondary mb-0">Two-Process circadian forecast &amp; recovery planner</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'log-create' %}" class="btn btn-primary">+ Log Sleep</a>
+        <button id="scheduleAlertBtn" type="button" class="btn btn-outline-info">Schedule Tonight's Alert</button>
+    </div>
+</div>
+
+<div id="alertStatus" class="mb-3"></div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-sm-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-secondary small">Sleep Debt</div>
+                <div class="display-6 fw-bold text-warning">{{ summary.debt }}h</div>
+                <div class="small text-secondary">Accumulated deficit</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-secondary small">7-Day Avg Sleep</div>
+                <div class="display-6 fw-bold text-info">{{ summary.avg_sleep_7d }}h</div>
+                <div class="small text-secondary">{{ summary.days_logged }} night(s) logged</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-secondary small">Optimal Bedtime</div>
+                <div class="display-6 fw-bold text-success">{{ summary.optimal_bedtime }}</div>
+                <div class="small text-secondary">Rounded to 15 min</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="text-secondary small">Target Wake</div>
+                <div class="display-6 fw-bold text-light">{{ summary.target_wake }}</div>
+                <div class="small text-secondary">Ideal: {{ summary.profile.ideal_sleep }}h/night</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-info mb-4" role="alert">
+    <strong>Mood vs. Sleep Debt Insight:</strong> {{ summary.insight }}
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h2 class="h5 mb-3">24-Hour Energy Curve (25 Hourly Points)</h2>
+        <canvas id="energyCurveChart" height="100"></canvas>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="fallbackCurveData" type="application/json">{{ initial_curve_json|safe }}</script>
+<script>
+(async function () {
+    const token = localStorage.getItem("nightowl_token") || "{{ api_token }}";
+    if (!localStorage.getItem("nightowl_token") && token) {
+        localStorage.setItem("nightowl_token", token);
+    }
+
+    let curve = JSON.parse(document.getElementById("fallbackCurveData").textContent);
+    try {
+        const res = await fetch("/api/energy-curve/", {
+            headers: { "Authorization": `Token ${token}` }
+        });
+        if (res.ok) {
+            const payload = await res.json();
+            if (Array.isArray(payload.curve)) {
+                curve = payload.curve;
+            }
+        }
+    } catch (err) {
+        console.warn("Using server-rendered energy curve fallback:", err);
+    }
+
+    const ctx = document.getElementById("energyCurveChart").getContext("2d");
+    new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: curve.map(pt => pt.hour),
+            datasets: [{
+                label: "Predicted Energy (0-100)",
+                data: curve.map(pt => pt.energy),
+                borderColor: "#58a6ff",
+                backgroundColor: "rgba(88, 166, 255, 0.15)",
+                borderWidth: 2,
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { min: 0, max: 100, title: { display: true, text: "Energy" } },
+                x: { title: { display: true, text: "Hour" } }
+            }
+        }
+    });
+
+    document.getElementById("scheduleAlertBtn").addEventListener("click", async function () {
+        const statusEl = document.getElementById("alertStatus");
+        try {
+            const res = await fetch("/api/alerts/schedule/", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Token ${token}`,
+                    "Content-Type": "application/json"
+                }
+            });
+            const data = await res.json();
+            if (res.ok) {
+                statusEl.innerHTML = `<div class="alert alert-success">Bedtime alert scheduled for ${data.alert_date} (${new Date(data.bedtime_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}).</div>`;
+            } else {
+                statusEl.innerHTML = `<div class="alert alert-danger">Could not schedule bedtime alert.</div>`;
+            }
+        } catch (err) {
+            statusEl.innerHTML = `<div class="alert alert-danger">Network error scheduling bedtime alert.</div>`;
+        }
+    });
+})();
+</script>
+{% endblock %}
